@@ -5,79 +5,94 @@ using TMPro;
 
 public class ZonaMeta : MonoBehaviour
 {
-    [SerializeField] private string escenaFinal = "FinNivel";
-    [SerializeField] private int monedasNecesarias = 5;
+    [Header("Cambio de nivel")]
+    [SerializeField] private string escenaFinal = "Nivel2";
+
+    [Header("Interfaz")]
     [SerializeField] private TextMeshProUGUI textoAviso;
 
-    private bool puertaAbierta = false;
-    private bool jugadorEnZona = false;
-    private PlayerController jugador;
+    private bool cambiandoEscena = false;
 
     private void Start()
     {
         if (textoAviso != null)
-        {
             textoAviso.gameObject.SetActive(false);
-        }
     }
 
-    private void OnTriggerEnter2D(Collider2D collision)
+    private void OnCollisionStay2D(Collision2D collision)
     {
-        if (!collision.CompareTag("Player"))
+        if (cambiandoEscena ||
+            !collision.gameObject.CompareTag("Player"))
             return;
 
-        jugador = collision.GetComponent<PlayerController>();
-        jugadorEnZona = true;
+        PlayerController jugador =
+            collision.gameObject.GetComponent<PlayerController>();
 
         if (jugador == null)
             return;
 
-        if (puertaAbierta || jugador.monedas >= monedasNecesarias)
-        {
-            CargarEscenaFinal();
-        }
-        else
-        {
-            ComprobarMonedas(jugador.monedas);
-        }
+        ComprobarLlave(jugador);
+    }
+
+    private void OnCollisionExit2D(Collision2D collision)
+    {
+        if (collision.gameObject.CompareTag("Player"))
+            OcultarAviso();
+    }
+
+    private void OnTriggerStay2D(Collider2D collision)
+    {
+        if (cambiandoEscena ||
+            !collision.CompareTag("Player"))
+            return;
+
+        PlayerController jugador =
+            collision.GetComponent<PlayerController>();
+
+        if (jugador == null)
+            return;
+
+        ComprobarLlave(jugador);
     }
 
     private void OnTriggerExit2D(Collider2D collision)
     {
         if (collision.CompareTag("Player"))
-        {
-            jugadorEnZona = false;
+            OcultarAviso();
+    }
 
-            if (textoAviso != null)
-                textoAviso.gameObject.SetActive(false);
+    private void ComprobarLlave(PlayerController jugador)
+    {
+        if (!jugador.TieneLlave())
+        {
+            MostrarAviso("Necesitas la llave");
+            return;
         }
+
+        OcultarAviso();
+
+        cambiandoEscena = true;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(escenaFinal);
     }
 
     public void ComprobarMonedas(int monedas)
     {
-        if (monedas >= monedasNecesarias)
+        // Las monedas no son necesarias para completar el nivel.
+    }
+
+    private void MostrarAviso(string mensaje)
+    {
+        if (textoAviso != null)
         {
-            puertaAbierta = true;
-
-            if (textoAviso != null)
-                textoAviso.gameObject.SetActive(false);
-
-            if (jugadorEnZona)
-                CargarEscenaFinal();
-        }
-        else if (jugadorEnZona && textoAviso != null)
-        {
-            textoAviso.text = "Necesitas " + monedasNecesarias
-                + " monedas. Te faltan: "
-                + (monedasNecesarias - monedas);
-
+            textoAviso.text = mensaje;
             textoAviso.gameObject.SetActive(true);
         }
     }
 
-    private void CargarEscenaFinal()
+    private void OcultarAviso()
     {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(escenaFinal);
+        if (textoAviso != null)
+            textoAviso.gameObject.SetActive(false);
     }
 }

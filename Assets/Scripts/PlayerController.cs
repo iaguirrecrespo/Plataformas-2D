@@ -1,4 +1,5 @@
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
@@ -6,55 +7,72 @@ using TMPro;
 public class PlayerController : MonoBehaviour
 {
     [Header("Movimiento")]
-    [SerializeField] public float velocidadX = 5.0f;
-    [SerializeField] public float fuerzaSalto = 10.0f;
+    [SerializeField] private float velocidadX = 5f;
+    [SerializeField] private float fuerzaSalto = 10f;
 
-    private float movimientoX = 0f;
     private Rigidbody2D rb;
     private bool tocandosuelo = false;
+    private Vector3 posicionInicial;
 
     [Header("Monedas")]
     public int monedas = 0;
     [SerializeField] private TextMeshProUGUI textoMonedas;
 
-    [Header("Tiempo")]
+    [Header("Temporizador")]
     [SerializeField] private TextMeshProUGUI textoTiempo;
-    private float tiempo = 0f;
+    private float tiempoRestante = 0f;
 
     [Header("Vidas")]
     [SerializeField] private int vidasMaximas = 3;
     private int vidasActuales;
 
-    private Vector2 posicionInicial;
+    [Header("Interfaz de vidas")]
+    [SerializeField] private GameObject[] corazones;
+
+    [Header("Invulnerabilidad")]
+    [SerializeField] private float duracionInvulnerabilidad = 1.5f;
+    [SerializeField] private float intervaloParpadeo = 0.1f;
+
+    private bool esInvulnerable = false;
+    private SpriteRenderer spriteRenderer;
+
+    [Header("Llave")]
+    private bool tieneLlave = false;
 
     private void Start()
     {
         rb = GetComponent<Rigidbody2D>();
+        spriteRenderer = GetComponent<SpriteRenderer>();
 
-        // Guardar la posición inicial del jugador.
         posicionInicial = transform.position;
 
-        // Inicializar las vidas.
         vidasActuales = vidasMaximas;
+        tiempoRestante = 0f;
 
-        // Actualizar las monedas en pantalla.
         ActualizarMonedas();
-
-        // Reiniciar el contador de tiempo.
-        tiempo = 0f;
+        ActualizarVidas();
+        ActualizarTextoTiempo();
     }
 
     private void Update()
     {
-        // Movimiento horizontal.
-        movimientoX = Input.GetAxis("Horizontal");
+        Movimiento();
+        Salto();
+        ActualizarTemporizador();
+    }
+
+    private void Movimiento()
+    {
+        float movimiento = Input.GetAxisRaw("Horizontal");
 
         rb.linearVelocity = new Vector2(
-            movimientoX * velocidadX,
+            movimiento * velocidadX,
             rb.linearVelocity.y
         );
+    }
 
-        // Saltar con la barra espaciadora.
+    private void Salto()
+    {
         if (Input.GetKeyDown(KeyCode.Space) && tocandosuelo)
         {
             rb.linearVelocity = new Vector2(
@@ -64,17 +82,18 @@ public class PlayerController : MonoBehaviour
 
             tocandosuelo = false;
         }
-
-        // Contador de tiempo.
-        tiempo += Time.deltaTime;
-
-        if (textoTiempo != null)
-        {
-            textoTiempo.text = "Tiempo: " + Mathf.FloorToInt(tiempo);
-        }
     }
 
     private void OnCollisionEnter2D(Collision2D collision)
+    {
+        if (collision.gameObject.CompareTag("Suelo") ||
+            collision.gameObject.CompareTag("Plataforma"))
+        {
+            tocandosuelo = true;
+        }
+    }
+
+    private void OnCollisionStay2D(Collision2D collision)
     {
         if (collision.gameObject.CompareTag("Suelo") ||
             collision.gameObject.CompareTag("Plataforma"))
@@ -92,7 +111,6 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // Sumar una moneda al recogerla.
     public void SumarMoneda()
     {
         monedas++;
@@ -101,49 +119,98 @@ public class PlayerController : MonoBehaviour
         ZonaMeta zonaMeta = FindFirstObjectByType<ZonaMeta>();
 
         if (zonaMeta != null)
-        {
             zonaMeta.ComprobarMonedas(monedas);
-        }
     }
 
     private void ActualizarMonedas()
     {
         if (textoMonedas != null)
-        {
             textoMonedas.text = "Monedas: " + monedas;
+    }
+
+    private void ActualizarTemporizador()
+    {
+        tiempoRestante += Time.deltaTime;
+        ActualizarTextoTiempo();
+    }
+
+    private void ActualizarTextoTiempo()
+    {
+        if (textoTiempo != null)
+        {
+            int minutos = Mathf.FloorToInt(tiempoRestante / 60);
+            int segundos = Mathf.FloorToInt(tiempoRestante % 60);
+
+            textoTiempo.text = minutos.ToString("00") + ":" +
+                               segundos.ToString("00");
         }
     }
 
-    // Perder una vida al tocar un peligro.
     public void RecibirDano()
     {
-        if (vidasActuales <= 0)
-        {
+        if (esInvulnerable)
             return;
-        }
 
         vidasActuales--;
-
-        Debug.Log("Vidas restantes: " + vidasActuales);
+        ActualizarVidas();
 
         if (vidasActuales <= 0)
         {
             GameOver();
+            return;
         }
-        else
+
+        transform.position = posicionInicial;
+
+        StartCoroutine(Invulnerabilidad());
+    }
+
+    private void ActualizarVidas()
+    {
+        for (int i = 0; i < corazones.Length; i++)
         {
-            // Reaparecer en el punto inicial.
-            transform.position = posicionInicial;
-            rb.linearVelocity = Vector2.zero;
-            tocandosuelo = false;
+            if (corazones[i] != null)
+                corazones[i].SetActive(i < vidasActuales);
         }
     }
 
-    // Cargar la escena de derrota.
+    private IEnumerator Invulnerabilidad()
+    {
+        esInvulnerable = true;
+
+        float tiempoTranscurrido = 0f;
+
+        while (tiempoTranscurrido < duracionInvulnerabilidad)
+        {
+            if (spriteRenderer != null)
+                spriteRenderer.enabled = !spriteRenderer.enabled;
+
+            yield return new WaitForSeconds(intervaloParpadeo);
+
+            tiempoTranscurrido += intervaloParpadeo;
+        }
+
+        if (spriteRenderer != null)
+            spriteRenderer.enabled = true;
+
+        esInvulnerable = false;
+    }
+
+    public void RecogerLlave()
+    {
+        tieneLlave = true;
+        Debug.Log("¡Has conseguido la llave!");
+    }
+
+    public bool TieneLlave()
+    {
+        return tieneLlave;
+    }
+
     private void GameOver()
     {
-        rb.linearVelocity = Vector2.zero;
         Time.timeScale = 1f;
         SceneManager.LoadScene("GameOver");
     }
 }
+eeeqe
