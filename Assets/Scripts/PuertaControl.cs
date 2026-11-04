@@ -8,7 +8,13 @@ public class PuertaControl : MonoBehaviour
     [SerializeField] private Animator animator;
     [SerializeField] private BoxCollider2D colliderPuerta;
 
+    private bool puertaAbriendose = false;
     private bool puertaAbierta = false;
+
+    public bool EstaAbierta
+    {
+        get { return puertaAbierta; }
+    }
 
     private void Awake()
     {
@@ -25,7 +31,8 @@ public class PuertaControl : MonoBehaviour
 
     private void OnCollisionStay2D(Collision2D collision)
     {
-        if (puertaAbierta ||
+        if (puertaAbriendose ||
+            puertaAbierta ||
             !collision.gameObject.CompareTag("Player"))
         {
             return;
@@ -42,7 +49,13 @@ public class PuertaControl : MonoBehaviour
 
     private void AbrirPuerta()
     {
-        puertaAbierta = true;
+        puertaAbriendose = true;
+
+        // Sonido al comenzar a abrir la puerta.
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.ReproducirPuerta();
+        }
 
         animator.SetTrigger("Abrir");
 
@@ -64,8 +77,9 @@ public class PuertaControl : MonoBehaviour
             yield return null;
         }
 
-        // Permitir atravesar la puerta.
         colliderPuerta.isTrigger = true;
+
+        puertaAbierta = true;
 
         Debug.Log("¡Puerta abierta!");
     }

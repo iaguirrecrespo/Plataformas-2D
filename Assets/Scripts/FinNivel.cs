@@ -10,6 +10,12 @@ public class FinNivel : MonoBehaviour
     private void Start()
     {
         Time.timeScale = 1f;
+
+        // Sonido al completar el juego.
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.ReproducirVictoria();
+        }
     }
 
     public void Reintentar()

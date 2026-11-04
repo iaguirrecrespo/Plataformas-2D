@@ -11,8 +11,16 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float fuerzaSalto = 10f;
 
     private Rigidbody2D rb;
-    private bool tocandosuelo = false;
     private Vector3 posicionInicial;
+
+    [Header("Doble salto")]
+    [SerializeField] private int saltosMaximos = 2;
+    [SerializeField] private float esperaEntreSaltos = 2f;
+    [SerializeField] private TextMeshProUGUI textoCooldownDobleSalto;
+
+    private int saltosDisponibles;
+    private float tiempoFinCooldown;
+    private bool cooldownActivo;
 
     [Header("Monedas")]
     public int monedas = 0;
@@ -49,9 +57,14 @@ public class PlayerController : MonoBehaviour
         vidasActuales = vidasMaximas;
         tiempoRestante = 0f;
 
+        saltosDisponibles = saltosMaximos;
+        cooldownActivo = false;
+        tiempoFinCooldown = 0f;
+
         ActualizarMonedas();
         ActualizarVidas();
         ActualizarTextoTiempo();
+        ActualizarTextoCooldown();
     }
 
     private void Update()
@@ -59,6 +72,7 @@ public class PlayerController : MonoBehaviour
         Movimiento();
         Salto();
         ActualizarTemporizador();
+        ActualizarTextoCooldown();
     }
 
     private void Movimiento()
@@ -73,48 +87,104 @@ public class PlayerController : MonoBehaviour
 
     private void Salto()
     {
-        if (Input.GetKeyDown(KeyCode.Space) && tocandosuelo)
+        if (!Input.GetKeyDown(KeyCode.Space))
+            return;
+
+        if (saltosDisponibles <= 0)
+            return;
+
+        // Segundo salto: comprobar cooldown.
+        if (saltosDisponibles == 1)
         {
-            rb.linearVelocity = new Vector2(
-                rb.linearVelocity.x,
-                fuerzaSalto
+            if (cooldownActivo)
+                return;
+
+            cooldownActivo = true;
+            tiempoFinCooldown = Time.time + esperaEntreSaltos;
+
+            // Sonido del doble salto.
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.ReproducirDobleSalto();
+        }
+
+        rb.linearVelocity = new Vector2(
+            rb.linearVelocity.x,
+            fuerzaSalto
+        );
+
+        saltosDisponibles--;
+    }
+
+    private void ActualizarTextoCooldown()
+    {
+        if (textoCooldownDobleSalto == null)
+            return;
+
+        if (cooldownActivo && Time.time >= tiempoFinCooldown)
+        {
+            cooldownActivo = false;
+        }
+
+        if (cooldownActivo)
+        {
+            float restante = Mathf.Max(
+                0f,
+                tiempoFinCooldown - Time.time
             );
 
-            tocandosuelo = false;
+            textoCooldownDobleSalto.text =
+                "Doble salto en: " + restante.ToString("F1") + " s";
+        }
+        else if (saltosDisponibles == saltosMaximos)
+        {
+            textoCooldownDobleSalto.text = "Doble salto disponible";
+        }
+        else if (saltosDisponibles == 1)
+        {
+            textoCooldownDobleSalto.text = "Doble salto disponible";
+        }
+        else
+        {
+            textoCooldownDobleSalto.text =
+                "Aterriza para recuperar el doble salto";
+        }
+    }
+
+    private void ComprobarAterrizaje(Collision2D collision)
+    {
+        if (rb.linearVelocity.y > 0.1f)
+            return;
+
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            ContactPoint2D contacto = collision.GetContact(i);
+
+            if (contacto.normal.y > 0.5f)
+            {
+                saltosDisponibles = saltosMaximos;
+                break;
+            }
         }
     }
 
     private void OnCollisionEnter2D(Collision2D collision)
     {
-        if (collision.gameObject.CompareTag("Suelo") ||
-            collision.gameObject.CompareTag("Plataforma"))
-        {
-            tocandosuelo = true;
-        }
+        ComprobarAterrizaje(collision);
     }
 
     private void OnCollisionStay2D(Collision2D collision)
     {
-        if (collision.gameObject.CompareTag("Suelo") ||
-            collision.gameObject.CompareTag("Plataforma"))
-        {
-            tocandosuelo = true;
-        }
-    }
-
-    private void OnCollisionExit2D(Collision2D collision)
-    {
-        if (collision.gameObject.CompareTag("Suelo") ||
-            collision.gameObject.CompareTag("Plataforma"))
-        {
-            tocandosuelo = false;
-        }
+        ComprobarAterrizaje(collision);
     }
 
     public void SumarMoneda()
     {
         monedas++;
         ActualizarMonedas();
+
+        // Sonido al recoger moneda.
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.ReproducirMoneda();
 
         ZonaMeta zonaMeta = FindFirstObjectByType<ZonaMeta>();
 
@@ -156,11 +226,23 @@ public class PlayerController : MonoBehaviour
 
         if (vidasActuales <= 0)
         {
+            // Sonido de muerte.
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.ReproducirMuerte();
+
             GameOver();
             return;
         }
 
+        // Sonido al recibir daño.
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.ReproducirDano();
+
         transform.position = posicionInicial;
+
+        saltosDisponibles = saltosMaximos;
+        cooldownActivo = false;
+        tiempoFinCooldown = 0f;
 
         StartCoroutine(Invulnerabilidad());
     }
@@ -200,6 +282,10 @@ public class PlayerController : MonoBehaviour
     {
         tieneLlave = true;
         Debug.Log("¡Has conseguido la llave!");
+
+        // Sonido al recoger la llave.
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.ReproducirLlave();
     }
 
     public bool TieneLlave()
@@ -213,4 +299,3 @@ public class PlayerController : MonoBehaviour
         SceneManager.LoadScene("GameOver");
     }
 }
-eeeqe

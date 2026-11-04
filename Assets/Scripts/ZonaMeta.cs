@@ -8,10 +8,21 @@ public class ZonaMeta : MonoBehaviour
     [Header("Cambio de nivel")]
     [SerializeField] private string escenaFinal = "Nivel2";
 
+    [Header("Componentes")]
+    [SerializeField] private PuertaControl puertaControl;
+
     [Header("Interfaz")]
     [SerializeField] private TextMeshProUGUI textoAviso;
 
     private bool cambiandoEscena = false;
+
+    private void Awake()
+    {
+        if (puertaControl == null)
+        {
+            puertaControl = GetComponent<PuertaControl>();
+        }
+    }
 
     private void Start()
     {
@@ -66,6 +77,13 @@ public class ZonaMeta : MonoBehaviour
         if (!jugador.TieneLlave())
         {
             MostrarAviso("Necesitas la llave");
+            return;
+        }
+
+        // Esperar hasta que la animación de la puerta termine.
+        if (puertaControl == null || !puertaControl.EstaAbierta)
+        {
+            OcultarAviso();
             return;
         }
 
