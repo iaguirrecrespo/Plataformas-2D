@@ -13,6 +13,13 @@ public class PlayerController : MonoBehaviour
     private Rigidbody2D rb;
     private Vector3 posicionInicial;
 
+    [Header("Animaciones")]
+    private Animator animator;
+    private bool enSuelo = true;
+    private bool dobleSaltoRealizado = false;
+
+    [SerializeField] private float duracionAnimacionDano = 0.5f;
+
     [Header("Doble salto")]
     [SerializeField] private int saltosMaximos = 2;
     [SerializeField] private float esperaEntreSaltos = 2f;
@@ -51,6 +58,7 @@ public class PlayerController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         spriteRenderer = GetComponent<SpriteRenderer>();
+        animator = GetComponent<Animator>();
 
         posicionInicial = transform.position;
 
@@ -65,6 +73,8 @@ public class PlayerController : MonoBehaviour
         ActualizarVidas();
         ActualizarTextoTiempo();
         ActualizarTextoCooldown();
+
+        ActualizarAnimaciones();
     }
 
     private void Update()
@@ -73,6 +83,7 @@ public class PlayerController : MonoBehaviour
         Salto();
         ActualizarTemporizador();
         ActualizarTextoCooldown();
+        ActualizarAnimaciones();
     }
 
     private void Movimiento()
@@ -93,7 +104,6 @@ public class PlayerController : MonoBehaviour
         if (saltosDisponibles <= 0)
             return;
 
-        // Segundo salto: comprobar cooldown.
         if (saltosDisponibles == 1)
         {
             if (cooldownActivo)
@@ -102,7 +112,8 @@ public class PlayerController : MonoBehaviour
             cooldownActivo = true;
             tiempoFinCooldown = Time.time + esperaEntreSaltos;
 
-            // Sonido del doble salto.
+            dobleSaltoRealizado = true;
+
             if (AudioManager.Instance != null)
                 AudioManager.Instance.ReproducirDobleSalto();
         }
@@ -112,7 +123,33 @@ public class PlayerController : MonoBehaviour
             fuerzaSalto
         );
 
+        enSuelo = false;
         saltosDisponibles--;
+
+        ActualizarAnimaciones();
+    }
+
+    private void ActualizarAnimaciones()
+    {
+        if (animator == null || rb == null)
+            return;
+
+        animator.SetFloat(
+            "VelocidadX",
+            Mathf.Abs(rb.linearVelocity.x)
+        );
+
+        animator.SetFloat(
+            "VelocidadY",
+            rb.linearVelocity.y
+        );
+
+        animator.SetBool("EnSuelo", enSuelo);
+
+        animator.SetBool(
+            "DobleSalto",
+            dobleSaltoRealizado && rb.linearVelocity.y > 0.1f
+        );
     }
 
     private void ActualizarTextoCooldown()
@@ -161,7 +198,13 @@ public class PlayerController : MonoBehaviour
 
             if (contacto.normal.y > 0.5f)
             {
+                enSuelo = true;
+
                 saltosDisponibles = saltosMaximos;
+                dobleSaltoRealizado = false;
+
+                ActualizarAnimaciones();
+
                 break;
             }
         }
@@ -177,12 +220,17 @@ public class PlayerController : MonoBehaviour
         ComprobarAterrizaje(collision);
     }
 
+    private void OnCollisionExit2D(Collision2D collision)
+    {
+        enSuelo = false;
+        ActualizarAnimaciones();
+    }
+
     public void SumarMoneda()
     {
         monedas++;
         ActualizarMonedas();
 
-        // Sonido al recoger moneda.
         if (AudioManager.Instance != null)
             AudioManager.Instance.ReproducirMoneda();
 
@@ -226,7 +274,6 @@ public class PlayerController : MonoBehaviour
 
         if (vidasActuales <= 0)
         {
-            // Sonido de muerte.
             if (AudioManager.Instance != null)
                 AudioManager.Instance.ReproducirMuerte();
 
@@ -234,7 +281,6 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // Sonido al recibir daño.
         if (AudioManager.Instance != null)
             AudioManager.Instance.ReproducirDano();
 
@@ -244,7 +290,26 @@ public class PlayerController : MonoBehaviour
         cooldownActivo = false;
         tiempoFinCooldown = 0f;
 
+        dobleSaltoRealizado = false;
+        enSuelo = true;
+
+        if (animator != null)
+        {
+            animator.SetBool("RecibiendoDano", true);
+            StartCoroutine(AnimacionDano());
+        }
+
+        ActualizarAnimaciones();
+
         StartCoroutine(Invulnerabilidad());
+    }
+
+    private IEnumerator AnimacionDano()
+    {
+        yield return new WaitForSeconds(duracionAnimacionDano);
+
+        if (animator != null)
+            animator.SetBool("RecibiendoDano", false);
     }
 
     private void ActualizarVidas()
@@ -281,9 +346,9 @@ public class PlayerController : MonoBehaviour
     public void RecogerLlave()
     {
         tieneLlave = true;
+
         Debug.Log("¡Has conseguido la llave!");
 
-        // Sonido al recoger la llave.
         if (AudioManager.Instance != null)
             AudioManager.Instance.ReproducirLlave();
     }
