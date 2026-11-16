@@ -12,7 +12,6 @@ GameObject:
   - component: {fileID: 6475074706015462257}
   - component: {fileID: 5262835497710400506}
   - component: {fileID: 6452634466117999671}
-  - component: {fileID: 5654806665482869175}
   m_Layer: 0
   m_Name: Moneda
   m_TagString: Untagged
@@ -29,7 +28,7 @@ Transform:
   m_GameObject: {fileID: 2980587882487466619}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 4.31, y: 0, z: 0}
   m_LocalScale: {x: 0.066205844, y: 0.06969036, z: 0.06969036}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -84,7 +83,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 6
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 5848064539680731454, guid: e0495962cc8d6ee499fda75b4c8e7f68, type: 3}
+  m_Sprite: {fileID: -5122786757355938225, guid: e907b71f76853cc4681c044f880b976d, type: 3}
   m_Color: {r: 1, g: 0.95107096, b: 0.3820755, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -129,7 +128,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.5
+  m_Radius: 4.5
 --- !u!114 &6452634466117999671
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -143,25 +142,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Moneda
   FX_Explosion: {fileID: 0}
---- !u!95 &5654806665482869175
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2980587882487466619}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 2e789e5ee6f60c14b94b2e6ce17ac3a1, type: 2}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
